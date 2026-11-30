@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17603d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HACCP JY">
+<title>Jamrock Yard HACCP</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top" id="top" hidden><div class="top-in">
+  <div class="brand"><div class="mark" aria-hidden="true">JY</div><div style="min-width:0"><h1 id="estab">Jamrock Yard</h1><small id="todayLbl"></small></div></div>
+  <span class="sync" id="syncBadge" hidden></span>
+  <a class="userchip" id="userchip" href="#plus"></a>
+</div></header>
+<main id="view" aria-live="polite"><div class="auth"><p class="sub">Chargement…</p></div></main>
+<nav class="tabs" id="nav" aria-label="Navigation" hidden><div class="tabs-in" id="tabs"></div></nav>
+<div id="toast" role="status" hidden></div>
+<div id="sheet" class="sheet" hidden></div>
+<script src="vendor/supabase.js"></script>
+<script src="app1.js"></script>
+<script src="app2.js"></script>
+</body>
+</html>
