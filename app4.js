@@ -170,3 +170,23 @@ Object.assign(ACTS,{
   catch(e){toast(e.message||"Échec");b.disabled=false}
  }
 });
+
+// ---------- barre du bas : onglet Commandes + accueil : livraisons et commandes du jour ----------
+(function(){const st=document.createElement("style");st.textContent='.tabs-in{grid-template-columns:repeat(6,1fr)!important}.tab{font-size:10.5px!important}.tab span{white-space:nowrap}';document.head.appendChild(st)})();
+TABS.splice(TABS.indexOf("plus"),0,"commandes");
+function todayDeliveries(){return expectedOrders().filter(c=>!c.livraison||c.livraison<=S.today)}
+function ordersToPlace(){const wd=kdate(S.today).getDay();return S.fourn.filter(f=>f.actif&&(f.rappel_jours||[]).map(Number).includes(wd)&&!S.cmds.some(c=>c.fournisseur_id===f.id&&c.date===S.today))}
+const _todo=todoCount;
+todoCount=function(){if(!S.ready)return 0;return _todo()+todayDeliveries().length+ordersToPlace().length};
+const _accueil=VIEWS.accueil;
+VIEWS.accueil=()=>{
+ const h=_accueil();if(!S.ready)return h;
+ const del=todayDeliveries(),ord=ordersToPlace();
+ if(!del.length&&!ord.length)return h;
+ const rows=[...del.map(c=>{const late=c.livraison&&c.livraison<S.today;return`<a class="row" href="#reception" data-act="recStart" data-id="${esc(c.id)}"><span class="stripe ${late?"bad":"warn"}"></span><div class="grow"><div class="t">Livraison ${esc(c.fournisseur_nom)}</div><div class="s">${(c.lignes||[]).length} ligne${(c.lignes||[]).length>1?"s":""} · ${c.livraison?(late?`prévue ${esc(frDate(c.livraison))}`:"prévue aujourd'hui"):`commandée ${esc(frDate(c.date))}`}</div></div><span class="pill ${late?"bad":"warn"}">À réceptionner</span><span class="chev">${ico("chev",18)}</span></a>`}),
+  ...ord.map(f=>`<a class="row" href="#commandes" data-act="cmdGo" data-id="${esc(f.id)}"><span class="stripe warn"></span><div class="grow"><div class="t">Commande ${esc(f.nom)}</div><div class="s">${f.rappel_heure?`Heure limite ${esc(f.rappel_heure.replace(":"," h "))}`:"Jour de commande"}</div></div><span class="pill warn">À passer</span><span class="chev">${ico("chev",18)}</span></a>`)].join("");
+ const sec=`<section class="card flat"><div class="row"><div class="grow"><h3>Commandes et livraisons</h3></div></div>${rows}</section>`;
+ const i=h.lastIndexOf('<p class="sub mt0">');
+ return i>0?h.slice(0,i)+sec+"\n "+h.slice(i):h+sec;
+};
+ACTS.cmdGo=function(b){S.cmdSup=b.dataset.id;S.cmdAdmin=false;clearDraft("o.");if(location.hash!=="#commandes")location.hash="commandes";else{render();window.scrollTo(0,0)}};
