@@ -10,15 +10,13 @@
  DEF.debut="";
  DEF.listes={
   ouverture:[
-   {id:"o_sante",type:"sante",nom:"Santé de l'équipe",aide:"Personne n'a de diarrhée, de vomissements, de fièvre ni de plaie infectée aux mains. Une coupure propre : pansement + gant."},
    {id:"o_temps",type:"temps",nom:"Températures des frigos"},
    {id:"o_dlc",type:"dlc",nom:"DLC : jeter ce qui est dépassé"},
    {id:"o_mains",type:"check",nom:"Lave-mains prêt",aide:"Savon, essuie-mains jetables, poubelle. L'eau chaude coule.",freq:"jour"},
    {id:"o_huile",type:"huile",nom:"Huile de friture"},
-   {id:"o_thermo",type:"temp",nom:"Vérifier le thermomètre",aide:"Plante la sonde 2 minutes dans un verre rempli de glace pilée avec un peu d'eau. Il doit afficher 0 °C (entre −1 et +1).",min:"-1",max:"1",freq:"mois"}],
+   {id:"o_thermo",type:"temp",nom:"Test du thermomètre (1 fois par mois)",aide:"Remplis un verre de glaçons et d'un peu d'eau froide. Plonge la sonde 2 minutes et tape la valeur : elle doit afficher 0 °C (entre −1 et +1). C'est la preuve, demandée en contrôle, que le thermomètre mesure juste.",min:"-1",max:"1",freq:"mois"}],
   service:[
-   {id:"s_cuisson",type:"temp",nom:"Sonde à cœur : poulet",aide:"Plante la sonde au cœur de la pièce la plus épaisse, près de l'os. Au moins +75 °C.",min:"75",max:"",freq:"jour"},
-   {id:"s_chaud",type:"temp",nom:"Maintien au chaud (riz, sauces, plats)",aide:"Sonde dans le bac. Au moins +63 °C, sinon on réchauffe ou on jette.",min:"63",max:"",freq:"jour"},
+   {id:"s_cuisson",type:"temp",nom:"Sonde à cœur : poulet jerk",aide:"Plante la sonde au cœur du morceau le plus épais. Au moins +75 °C.",min:"75",max:"",freq:"jour"},
    {id:"s_froid",type:"check",nom:"Préparations au frigo, filmées et étiquetées",aide:"Nom, date de fabrication, DLC et initiales sur chaque bac.",freq:"jour"}],
   fermeture:[
    {id:"f_temps",type:"temps",nom:"Températures des frigos"},
@@ -101,7 +99,7 @@ function stepsFor(c,l){
   }else{
    if(t.freq&&t.freq!=="jour"){const x=chkPeriod(c,t.id,periodStart(t.freq,k),k);if(x&&x.date!==k)continue}
    const x=chkRec(c,k,l.key,t.id);
-   out.push({sid:"x."+t.id,kind:t.type==="photo"?"check":t.type,photo:t.type==="photo"||!!t.photo,task:t,label:t.nom,done:!!x,bad:!!x&&x.statut==="nc",rec:x});
+   out.push({sid:`x.${l.key}.${t.id}`,kind:t.type==="photo"?"check":t.type,photo:t.type==="photo"||!!t.photo,task:t,label:t.nom,done:!!x,bad:!!x&&x.statut==="nc",rec:x});
   }
  }
  return out;
@@ -113,7 +111,7 @@ function listState(c,l,cur){
  const late=!done&&(c.k<today||(c.k===today&&due!=null&&nowMin6()>due));
  return{st,n,tot:st.length,done,late,now:!done&&!!cur&&cur.key===l.key,lateMin:late&&c.k===today?nowMin6()-due:0};
 }
-function findStep(sid){const c=ctxS();for(const l of listsFor(c)){const s=stepsFor(c,l).find(x=>x.sid===sid);if(s)return{s,l}}return{}}
+function findStep(sid){const c=ctxS();const L=listsFor(c);const cur=L.find(x=>x.key===S.goList);for(const l of cur?[cur,...L.filter(x=>x!==cur)]:L){const s=stepsFor(c,l).find(x=>x.sid===sid);if(s)return{s,l}}return{}}
 const finSent=new Set();
 async function checkCompletions(){
  if(!S.me||!S.ready)return;
@@ -261,7 +259,7 @@ Object.assign(ACTS,{
  },
  async goTempAct(b){
   const {s}=findStep(b.dataset.id);if(!s)return;const v=parseT(D("g."+s.sid,""),s.eq);if(isNaN(v)){delete S.draft["go.out"];render();return}
-  await goSave(b,()=>saveTemp6(s,v,b.dataset.v));
+  await goSave(b,()=>saveTemp6(s,v,outOf(s.eq,v)?b.dataset.v:""));
  },
  async goVal(b){
   const {s,l}=findStep(b.dataset.v);if(!s)return;const v=parseNum(D("g."+s.sid,""));if(isNaN(v)){toast("Tape la température lue");return}
@@ -270,6 +268,7 @@ Object.assign(ACTS,{
  },
  async goValAct(b){
   const {s,l}=findStep(b.dataset.id);if(!s)return;const v=parseNum(D("g."+s.sid,""));if(isNaN(v)){delete S.draft["go.out"];render();return}
+  if(!tOut(s.task,v)){await goSave(b,async()=>{await ins("checklist",chkRow(l,s.task,{valeur:v}));delete S.draft["g."+s.sid];toast(`${s.task.nom} : ${fmtT(v)} enregistré`)});return}
   await goSave(b,async()=>{await ins("checklist",chkRow(l,s.task,{valeur:v,statut:"nc",note:b.dataset.v}));await addNc("Checklist",`${s.task.nom} : ${fmtT(v)} (attendu ${tRange(s.task)})`,b.dataset.v);delete S.draft["g."+s.sid];toast("Écart enregistré")});
  },
  async goSante(b){
@@ -629,5 +628,6 @@ if(typeof PROCS!=="undefined"){
 • Tant qu'une tâche est rouge, la checklist n'est pas finie et le responsable reçoit un rappel. 30 min après l'heure limite, le gérant est prévenu.
 • Valeur hors norme : l'appli te demande ce que tu as fait. Choisis la réponse : c'est enregistré automatiquement.
 • Photo obligatoire (hotte, sol, bac à graisse) : la photo doit montrer que c'est propre.
-• « Plus tard » : la tâche reste rouge, elle revient à la fin.`];
+• « Plus tard » : la tâche reste rouge, elle revient à la fin.
+• Malade (diarrhée, vomissements, fièvre) ou plaie aux mains : préviens le responsable AVANT de toucher les aliments. Il te met à un autre poste ou te renvoie chez toi (obligation légale).`];
 }
