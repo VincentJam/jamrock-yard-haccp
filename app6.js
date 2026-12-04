@@ -9,35 +9,28 @@
  DEF.horaires={midi_debut:"12:00",midi_fin:"15:00",soir_debut:"19:00",soir_fin:"23:00"};
  DEF.debut="";
  DEF.listes={
-  ouverture:[
-   {id:"o_temps",type:"temps",nom:"Températures des frigos"},
-   {id:"o_dlc",type:"dlc",nom:"DLC : jeter ce qui est dépassé"},
-   {id:"o_mains",type:"check",nom:"Lave-mains prêt",aide:"Savon, essuie-mains jetables, poubelle. L'eau chaude coule.",freq:"jour"},
-   {id:"o_huile",type:"huile",nom:"Huile de friture"},
-   {id:"o_thermo",type:"temp",nom:"Test du thermomètre (1 fois par mois)",aide:"Remplis un verre de glaçons et d'un peu d'eau froide. Plonge la sonde 2 minutes et tape la valeur : elle doit afficher 0 °C (entre −1 et +1). C'est la preuve, demandée en contrôle, que le thermomètre mesure juste.",min:"-1",max:"1",freq:"mois"}],
-  service:[
-   {id:"s_cuisson",type:"temp",nom:"Sonde à cœur : poulet jerk",aide:"Plante la sonde au cœur du morceau le plus épais. Au moins +75 °C.",min:"75",max:"",freq:"jour"},
-   {id:"s_froid",type:"check",nom:"Préparations au frigo, filmées et étiquetées",aide:"Nom, date de fabrication, DLC et initiales sur chaque bac.",freq:"jour"}],
-  fermeture:[
-   {id:"f_temps",type:"temps",nom:"Températures des frigos"},
-   {id:"f_nett",type:"nett",nom:"Nettoyage"},
-   {id:"f_etiq",type:"check",nom:"Restes filmés, étiquetés et notés dans Traçabilité",aide:"Chaque préparation gardée pour demain : film, étiquette (nom, date, DLC) et ajout dans « Traçabilité & DLC ».",freq:"jour"},
-   {id:"f_poub",type:"check",nom:"Poubelles sorties, bacs lavés",aide:"",freq:"jour"},
-   {id:"f_off",type:"check",nom:"Frigos bien fermés, feux et friteuse coupés",aide:"",freq:"jour"}]};
+  jour:[
+   {id:"j_temps",type:"temps",nom:"Températures des frigos"},
+   {id:"j_dlc",type:"dlc",nom:"DLC : jeter ce qui est dépassé"},
+   {id:"j_cuisson",type:"temp",nom:"Sonde à cœur : poulet jerk",aide:"Sur une cuisson du jour : plante la sonde au cœur du morceau le plus épais. Au moins +75 °C.",min:"75",max:"",freq:"jour"},
+   {id:"j_huile",type:"huile",nom:"Huile de friture"},
+   {id:"j_nett",type:"nett",nom:"Nettoyage"},
+   {id:"j_etiq",type:"check",nom:"Restes filmés et étiquetés",aide:"Chaque préparation gardée pour le lendemain : film + étiquette (nom, date, DLC), et ajout dans « Traçabilité & DLC ».",freq:"jour"},
+   {id:"j_thermo",type:"temp",nom:"Test du thermomètre (1 fois par mois)",aide:"Remplis un verre de glaçons et d'un peu d'eau froide. Plonge la sonde 2 minutes et tape la valeur : elle doit afficher 0 °C (entre −1 et +1). C'est la preuve, demandée en contrôle, que le thermomètre mesure juste.",min:"-1",max:"1",freq:"mois"}]};
  DEF.nettoyage.forEach(t=>{if(/(^|\s)sol(\s|$)|hotte/i.test(t.nom))t.photo=true});
  if(!DEF.nettoyage.some(t=>/graisse/i.test(t.nom)))DEF.nettoyage.push({id:"n11",nom:"Bac à graisse",freq:"semaine",photo:true});
 })();
 IC.cuisine='<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>';
-const LNOM={ouverture:"Ouverture",midi:"Service du midi",soir:"Service du soir",fermeture:"Fermeture"};
+const LNOM={jour:"Checklist du jour",ouverture:"Ouverture",midi:"Service du midi",soir:"Service du soir",fermeture:"Fermeture"};
 const SYS6=["sante","temps","nett","dlc","huile"];
 function full6(c){
  c.planning=c.planning&&typeof c.planning==="object"?c.planning:clone(DEF.planning);
- for(const d of ["0","1","2","3","4","5","6"])c.planning[d]=Object.assign({midi:false,soir:false,resp_midi:"",resp_soir:""},c.planning[d]||{});
+ for(const d of ["0","1","2","3","4","5","6"]){c.planning[d]=Object.assign({midi:false,soir:false,resp:"",resp_midi:"",resp_soir:""},c.planning[d]||{});if(!c.planning[d].resp)c.planning[d].resp=c.planning[d].resp_midi||c.planning[d].resp_soir||""}
  c.horaires=Object.assign(clone(DEF.horaires),c.horaires||{});
  if(typeof c.debut!=="string")c.debut="";
  c.listes=Object.assign(clone(DEF.listes),c.listes||{});
- for(const k of ["ouverture","service","fermeture"])if(!Array.isArray(c.listes[k]))c.listes[k]=clone(DEF.listes[k]);
- if(!Array.isArray(c.releves))c.releves=["matin","soir"];
+ if(!Array.isArray(c.listes.jour))c.listes={jour:clone(DEF.listes.jour)};else c.listes={jour:c.listes.jour};
+ c.releves=["jour"];
  return c;
 }
 const _setCfg6=setCfg;
@@ -70,9 +63,7 @@ function listsFor(c){
  const C=c.cfg,p=dayPlan(C,c.k),H=C.horaires||DEF.horaires;
  const sv=["midi","soir"].filter(s=>p[s]);if(!sv.length)return[];
  const first=sv[0],last=sv[sv.length-1];
- const L=[{key:"ouverture",tasks:C.listes.ouverture,due:H[first+"_debut"],resp:p["resp_"+first]||""}];
- sv.forEach(s=>L.push({key:s,tasks:C.listes.service,due:H[s+"_fin"],resp:p["resp_"+s]||""}));
- L.push({key:"fermeture",tasks:C.listes.fermeture,due:fromMin6((toMin6(H[last+"_fin"])??1380)+30),resp:p["resp_"+last]||""});
+ const L=[{key:"jour",tasks:C.listes.jour,due:fromMin6((toMin6(H[last+"_fin"])??1380)+30),resp:p.resp||p["resp_"+first]||p["resp_"+last]||""}];
  L.forEach(l=>l.nom=LNOM[l.key]);
  return L;
 }
@@ -84,7 +75,7 @@ function stepsFor(c,l){
  const C=c.cfg,k=c.k,out=[];
  for(const t of l.tasks||[]){
   if(t.type==="temps"){
-   const rel=l.key==="ouverture"?"matin":"soir";if(!(C.releves||[]).includes(rel))continue;
+   const rel=(C.releves||["jour"])[0];
    const r=(c.temps[k]||{})[rel]||{};
    C.equipements.forEach(e=>{const x=r[e.id];out.push({sid:`t.${rel}.${e.id}`,kind:"temps",rel,eq:e,group:t.nom,label:`T° ${e.nom}`,done:!!x,bad:!!x&&!x.conforme,rec:x})});
   }else if(t.type==="nett"){
@@ -144,7 +135,7 @@ button.row{width:100%;border:0;background:none;font:inherit;color:inherit;text-a
 .go-next b{font-size:24px}.go-next span{font-size:18px}.go-next .sub,.go-next .eyebrow{color:#fff;opacity:.9;font-size:13px}.go-next.ok{background:var(--ok)}
 .eqthumb{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none;margin-right:8px;background:var(--line,#eee)}
 .phbadge{font-size:11px;font-weight:700;color:var(--accent);margin-left:6px;white-space:nowrap}
-.plan-row{display:grid;grid-template-columns:42px 1fr 1fr;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line,#eee)}.plan-row>b{padding-top:6px}
+.plan-row{display:grid;grid-template-columns:40px auto auto 1fr;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#eee)}.plan-row select{width:100%;min-width:0}
 .plan-svc{display:flex;flex-direction:column;gap:4px;min-width:0}.plan-svc select{width:100%;min-width:0}.plan-row .cbx{margin:0}
 .ck-row{border:1px solid var(--line,#e5e5e5);border-radius:10px;padding:8px;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ck-row>input[type=text]{flex:1 1 180px}.ck-row .grid2,.ck-row label.f{flex:1 1 100%}
 body.kiosk .top,body.kiosk .tabs{display:none!important}body.kiosk main{max-width:none;padding:0}
@@ -219,7 +210,7 @@ VIEWS.go=()=>{
  const cur=curList(c,L);
  const l=L.find(x=>x.key===S.goList)||cur||L[L.length-1];
  const steps=stepsFor(c,l),done=steps.filter(s=>s.done).length,todo=steps.filter(s=>!s.done);
- const tabs=`<div class="seg go-tabs" role="group" aria-label="Checklist">${L.map(x=>{const s=listState(c,x,cur);return`<button data-act="goList" data-v="${x.key}" aria-pressed="${x.key===l.key}"><span class="dotst ${s.done?"ok":s.late||s.now?"bad":""}"></span>${esc(x.key==="midi"?"Midi":x.key==="soir"?"Soir":x.nom)}</button>`}).join("")}</div>`;
+ const tabs=L.length<2?"":`<div class="seg go-tabs" role="group" aria-label="Checklist">${L.map(x=>{const s=listState(c,x,cur);return`<button data-act="goList" data-v="${x.key}" aria-pressed="${x.key===l.key}"><span class="dotst ${s.done?"ok":s.late||s.now?"bad":""}"></span>${esc(x.key==="midi"?"Midi":x.key==="soir"?"Soir":x.nom)}</button>`}).join("")}</div>`;
  const resp=l.resp?esc(S.names[l.resp]||"?"):"pas désigné";
  const head=`<div class="head"><div><div class="eyebrow">${esc(l.nom)} · à finir avant ${esc(hTxt(l.due))}</div><h2>${done} sur ${steps.length}</h2></div><div class="sub" style="text-align:right">Responsable<br><b style="color:var(--fg)">${resp}</b></div></div><div class="go-bar"><i style="width:${steps.length?Math.round(done/steps.length*100):100}%"></i></div>`;
  let body;
@@ -352,16 +343,16 @@ VIEWS.accueil=()=>{
  const cur=curList(c,L);let big;
  if(cur){const s=listState(c,cur,cur);const nx=s.st.find(x=>!x.done);
   big=`<a class="go-next" href="#go" data-act="goList" data-v="${cur.key}"><span class="eyebrow">${esc(cur.nom)} · ${s.late?`EN RETARD (limite ${esc(hTxt(cur.due))})`:`avant ${esc(hTxt(cur.due))}`}</span><b>Tâche suivante</b><span>${esc(nx?nx.label:"")}</span><span class="sub">${s.tot-s.n} restante${s.tot-s.n>1?"s":""} · responsable : ${cur.resp?esc(S.names[cur.resp]||"?"):"pas désigné"}</span></a>`}
- else big=`<div class="go-next ok"><b>Toutes les checklists sont faites</b><span class="sub">Bravo l'équipe.</span></div>`;
+ else{const f=finRec(c,c.k,L[L.length-1].key);big=`<a class="go-next ok" href="#go" data-act="goList" data-v="${L[L.length-1].key}"><b>Checklist du jour faite</b><span class="sub">${f?`Finie à ${hm(tsOf(f))} par ${esc(S.names[f.by]||"")}`:"Bravo l'équipe."}</span></a>`}
  const rows=L.map(l=>{const s=listState(c,l,cur);const st=s.done?"ok":(s.late||s.now)?"bad":"neutral";const f=s.done?finRec(c,c.k,l.key):null;
   return`<a class="row" href="#go" data-act="goList" data-v="${l.key}"><span class="stripe ${st==="neutral"?"":st}"></span><div class="grow"><div class="t">${esc(l.nom)}</div><div class="s">${s.n}/${s.tot} · avant ${esc(hTxt(l.due))} · ${l.resp?esc(S.names[l.resp]||"?"):"responsable pas désigné"}${f?` · fini à ${hm(tsOf(f))}`:""}</div></div><span class="pill ${st}">${s.done?"Fait":s.late?"En retard":s.now?"En cours":"Plus tard"}</span><span class="chev">${ico("chev",18)}</span></a>`}).join("");
- return big+`<section class="card flat"><div class="row"><h3>Checklists du jour</h3></div>${rows}</section>`+h;
+ return big+(L.length>1?`<section class="card flat"><div class="row"><h3>Checklists du jour</h3></div>${rows}</section>`:"")+h;
 };
 const _todo6=todoCount;
 todoCount=function(){if(!S.ready)return 0;const c=ctxS(),L=listsFor(c),cur=curList(c,L);return _todo6()+L.filter(l=>{const s=listState(c,l,cur);return !s.done&&(s.late||s.now)}).length};
 
 // ---------- navigation ----------
-MODS.splice(1,0,{id:"go",t:"Checklists",i:"check",d:"Ouverture, service, fermeture"});
+MODS.splice(1,0,{id:"go",t:"Checklist",i:"check",d:"Le check du jour, une tâche par écran"});
 MODS.push({id:"cuisine",t:"Écran cuisine",i:"cuisine",d:"Ce qui reste à faire, en grand"},{id:"bilan",t:"Bilan de la semaine",i:"users",d:"Qui a fait quoi, retards",admin:true});
 TABS.length=0;TABS.push("accueil","go","reception","commandes","plus");
 (function(){const st=document.createElement("style");st.textContent='.tabs-in{grid-template-columns:repeat(5,1fr)!important}';document.head.appendChild(st)})();
@@ -451,17 +442,18 @@ function planningSection(c){
  const opt=sel=>`<option value="">— qui ? —</option>`+profs.map(p=>`<option value="${esc(p.id)}" ${p.id===sel?"selected":""}>${esc(p.display_name)}</option>`).join("");
  const H=c.horaires;
  return`<section class="card"><h3>Planning d'ouverture et responsables</h3>
- <p class="sub mt0">Coche les services ouverts. Le responsable reçoit les rappels de sa checklist. Si elle n'est toujours pas finie 30 min après l'heure limite, c'est toi qui es prévenu.</p>
- ${[1,2,3,4,5,6,0].map(d=>{const p=c.planning[String(d)];return`<div class="plan-row"><b>${esc(JOURS[d][0].toUpperCase()+JOURS[d].slice(1,3))}.</b>
-  <div class="plan-svc"><label class="cbx"><input type="checkbox" id="pl-${d}-m" data-cfg="planning.${d}.midi" data-rr6="1" ${p.midi?"checked":""}>Midi</label>${p.midi?`<select id="pl-${d}-rm" data-cfg="planning.${d}.resp_midi" aria-label="Responsable midi">${opt(p.resp_midi)}</select>`:""}</div>
-  <div class="plan-svc"><label class="cbx"><input type="checkbox" id="pl-${d}-s" data-cfg="planning.${d}.soir" data-rr6="1" ${p.soir?"checked":""}>Soir</label>${p.soir?`<select id="pl-${d}-rs" data-cfg="planning.${d}.resp_soir" aria-label="Responsable soir">${opt(p.resp_soir)}</select>`:""}</div></div>`}).join("")}
+ <p class="sub mt0">Coche les services ouverts et choisis <b>un responsable par jour</b>. Une seule checklist par jour, à finir au plus tard 30 min après la fin du dernier service. Le responsable reçoit le rappel ; si ce n'est toujours pas fait 30 min après l'heure limite, c'est toi qui es prévenu.</p>
+ ${[1,2,3,4,5,6,0].map(d=>{const p=c.planning[String(d)];const on=p.midi||p.soir;return`<div class="plan-row"><b>${esc(JOURS[d][0].toUpperCase()+JOURS[d].slice(1,3))}.</b>
+  <label class="cbx"><input type="checkbox" id="pl-${d}-m" data-cfg="planning.${d}.midi" data-rr6="1" ${p.midi?"checked":""}>Midi</label>
+  <label class="cbx"><input type="checkbox" id="pl-${d}-s" data-cfg="planning.${d}.soir" data-rr6="1" ${p.soir?"checked":""}>Soir</label>
+  ${on?`<select id="pl-${d}-r" data-cfg="planning.${d}.resp" aria-label="Responsable du jour">${opt(p.resp)}</select>`:'<span class="sub">Fermé</span>'}</div>`}).join("")}
  <label class="f" style="margin-top:10px">Date d'ouverture du restaurant <span class="h">les rappels des checklists et le bilan du lundi démarrent ce jour-là ; avant, l'équipe peut s'entraîner sans rappel</span><input id="c-debut" type="date" data-cfg="debut" value="${esc(c.debut||"")}"></label>
  <div class="grid2" style="margin-top:10px">${[["midi_debut","Début du service midi"],["midi_fin","Fin du service midi"],["soir_debut","Début du service soir"],["soir_fin","Fin du service soir"]].map(([k,l])=>`<label class="f">${esc(l)}<input id="hr-${k}" type="time" data-cfg="horaires.${k}" value="${esc(H[k])}"></label>`).join("")}</div>
- <p class="sub mt0">Ouverture à finir avant le début du premier service · checklist de service avant la fin du service · fermeture 30 min après la fin du dernier service.</p></section>`;
+ <p class="sub mt0">Les horaires servent seulement à calculer l'heure limite de la checklist.</p></section>`;
 }
 function listesSection(c){
- return`<section class="card"><h3>Contenu des checklists</h3><p class="sub mt0">Une ligne = un écran pour l'équipe. « Relevé des frigos » et « Nettoyage » se déroulent frigo par frigo et tâche par tâche.</p>
- ${["ouverture","service","fermeture"].map(L=>`<h3 style="margin-top:14px">${L==="service"?"Service (midi et soir)":LNOM[L]}</h3>${c.listes[L].map((t,i)=>{const sys=SYS6.includes(t.type);
+ return`<section class="card"><h3>Contenu de la checklist du jour</h3><p class="sub mt0">Une ligne = un écran pour l'équipe. « Relevé des frigos » et « Nettoyage » se déroulent frigo par frigo et tâche par tâche.</p>
+ ${["jour"].map(L=>`${c.listes[L].map((t,i)=>{const sys=SYS6.includes(t.type);
   return`<div class="ck-row"><input id="ck-${L}-${i}-n" type="text" data-cfg="listes.${L}.${i}.nom" value="${esc(t.nom)}" aria-label="Nom de la tâche">
   ${sys?`<span class="pill neutral">${esc(TY6[t.type])}</span>`:`<select id="ck-${L}-${i}-t" data-cfg="listes.${L}.${i}.type" data-rr6="1" aria-label="Type">${["check","photo","temp"].map(x=>`<option value="${x}" ${t.type===x?"selected":""}>${esc(TY6[x])}</option>`).join("")}</select>
   <select id="ck-${L}-${i}-f" data-cfg="listes.${L}.${i}.freq" aria-label="Fréquence">${[["jour","Chaque fois"],["semaine","1 fois par semaine"],["mois","1 fois par mois"]].map(([v,n])=>`<option value="${v}" ${(t.freq||"jour")===v?"selected":""}>${n}</option>`).join("")}</select>`}
@@ -480,8 +472,9 @@ const _reglages6=VIEWS.reglages;
 VIEWS.reglages=()=>{
  let h=_reglages6();if(!S.isAdmin||!S.cfgDraft)return h;
  const c=full6(S.cfgDraft);
+ h=h.replace(/<label class="f">Relevés de température par jour<select[\s\S]*?<\/select><\/label>/,"");
  h=h.replace(/<label class="f">(Températures du matin pas faites à|Températures du soir pas faites à|Nettoyage du jour pas validé à)<input[^>]*><\/label>/g,"");
- h=h.replace("<h3>Rappels (notifications)</h3>",`<h3>Rappels (notifications)</h3><p class="sub mt0">Les rappels des checklists partent tout seuls 15 min avant l'heure limite, au responsable du service, seulement les jours ouverts.</p>`);
+ h=h.replace("<h3>Rappels (notifications)</h3>",`<h3>Rappels (notifications)</h3><p class="sub mt0">Le rappel de la checklist part tout seul 15 min avant l'heure limite, au responsable du jour, seulement les jours ouverts.</p>`);
  const i=h.indexOf("</section>");if(i>0)h=h.slice(0,i+10)+planningSection(c)+h.slice(i+10);
  return h.replace('<button class="btn primary block" data-act="saveCfg"',listesSection(c)+photosSection(c)+'<button class="btn primary block" data-act="saveCfg"');
 };
@@ -493,7 +486,7 @@ document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.r
 const _saveCfg6=ACTS.saveCfg;
 ACTS.saveCfg=async function(b){
  const c=S.cfgDraft;if(c){
-  for(const L of ["ouverture","service","fermeture"])for(const t of c.listes[L]||[]){if(!String(t.nom||"").trim()){toast("Une tâche de checklist n'a pas de nom");return}
+  for(const L of Object.keys(c.listes))for(const t of c.listes[L]||[]){if(!String(t.nom||"").trim()){toast("Une tâche de checklist n'a pas de nom");return}
    if(t.type==="temp"&&isNaN(parseNum(t.min))&&isNaN(parseNum(t.max))){toast(`Indique un minimum ou un maximum pour « ${t.nom} »`);return}}
   for(const k of ["midi_debut","midi_fin","soir_debut","soir_fin"])if(toMin6(c.horaires[k])==null){toast("Vérifie les horaires des services");return}
  }
@@ -623,9 +616,10 @@ exportAllergenes=async function(){
 
 // ---------- procédures ----------
 if(typeof PROCS!=="undefined"){
- PROCS.go=["Checklists : comment ça marche",`• Le matin : « Ouverture ». Pendant chaque service : « Service ». Le soir : « Fermeture ».
+ PROCS.go=["Checklist du jour : comment ça marche",`• Une seule checklist par jour, à finir avant la fermeture. Le responsable du jour s'assure qu'elle est faite.
 • Une tâche par écran. Fais-la, puis touche le gros bouton. Elle passe au vert.
-• Tant qu'une tâche est rouge, la checklist n'est pas finie et le responsable reçoit un rappel. 30 min après l'heure limite, le gérant est prévenu.
+• La sonde à cœur du poulet se fait sur une cuisson du jour : fais-la au moment où tu cuis.
+• Tant qu'une tâche est rouge, la checklist n'est pas finie. Rappel au responsable 15 min avant l'heure limite, puis au gérant 30 min après.
 • Valeur hors norme : l'appli te demande ce que tu as fait. Choisis la réponse : c'est enregistré automatiquement.
 • Photo obligatoire (hotte, sol, bac à graisse) : la photo doit montrer que c'est propre.
 • « Plus tard » : la tâche reste rouge, elle revient à la fin.
