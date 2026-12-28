@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Allergènes · Jamrock Yard</title>
+<style>
+:root{--bg:#f3f5f1;--fg:#15201a;--muted:#5b6960;--line:#d5dcd2;--accent:#17603d;--warn:#9a5b00;--warn-bg:#fcefd6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.mark{width:44px;height:44px;border-radius:11px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800}
+h1{font-size:1.3rem;margin:0}h2{font-size:1.05rem;margin:0}
+.sub{color:var(--muted);font-size:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--warn-bg);color:var(--warn);border-radius:999px;padding:3px 10px;font-size:14px;font-weight:700}
+.none{color:var(--muted);font-size:14px}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#fff}
+.lang button{border:0;background:transparent;font:inherit;font-weight:700;padding:7px 14px;cursor:pointer;color:var(--muted)}
+.lang button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.legend{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div class="brand"><div class="mark">JY</div><div><h1 id="nom">Jamrock Yard</h1><div class="sub" id="t-sub">Allergènes de nos plats</div></div></div>
+ <div class="lang" role="group" aria-label="Langue / Language"><button data-l="fr">FR</button><button data-l="en">EN</button></div></div>
+ <div class="card" style="background:var(--warn-bg);border-color:var(--warn-bg)"><b id="t-warn">Une allergie ? Dites-le à notre équipe avant de commander.</b></div>
+ <div id="app"><p class="sub">Chargement…</p></div>
+ <p class="legend" id="t-legend">Les 14 allergènes à déclarer obligatoirement : gluten, crustacés, œufs, poissons, arachides, soja, lait, fruits à coque, céleri, moutarde, sésame, sulfites, lupin, mollusques.</p>
+</main>
+<script>
+"use strict";
+const SB="https://yvfplgqgvxegrmgbtgmx.supabase.co",KEY="sb_publishable_L1uAitQhTHRCBpKG_u0FQw_wccGHEMe";
+const EN={"Gluten":"Gluten","Crustacés":"Crustaceans","Œufs":"Eggs","Poissons":"Fish","Arachides":"Peanuts","Soja":"Soy","Lait":"Milk","Fruits à coque":"Tree nuts","Céleri":"Celery","Moutarde":"Mustard","Sésame":"Sesame","Sulfites":"Sulphites","Lupin":"Lupin","Mollusques":"Molluscs"};
+const T={fr:{sub:"Allergènes de nos plats",warn:"Une allergie ? Dites-le à notre équipe avant de commander.",none:"Aucun des 14 allergènes réglementaires",orig:"Origine de la viande",empty:"La carte n'est pas encore en ligne. Demandez à notre équipe.",err:"Impossible de charger la carte. Demandez à notre équipe.",maj:"Mis à jour le",
+ legend:"Les 14 allergènes à déclarer obligatoirement : gluten, crustacés, œufs, poissons, arachides, soja, lait, fruits à coque, céleri, moutarde, sésame, sulfites, lupin, mollusques."},
+ en:{sub:"Allergens in our dishes",warn:"Any allergy? Please tell our team before you order.",none:"None of the 14 regulated allergens",orig:"Meat origin",empty:"The menu isn't online yet. Please ask our team.",err:"Couldn't load the menu. Please ask our team.",maj:"Updated on",
+ legend:"The 14 allergens that must be declared: gluten, crustaceans, eggs, fish, peanuts, soy, milk, tree nuts, celery, mustard, sesame, sulphites, lupin, molluscs."}};
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let L=(new URLSearchParams(location.search).get("lang")||(navigator.language||"fr")).slice(0,2)==="fr"?"fr":"en",D=null,E=null;
+function render(){
+ const t=T[L];document.documentElement.lang=L;
+ document.querySelectorAll(".lang button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.l===L)));
+ document.getElementById("t-sub").textContent=t.sub;document.getElementById("t-warn").textContent=t.warn;document.getElementById("t-legend").textContent=t.legend;
+ const app=document.getElementById("app");
+ if(E){app.innerHTML=`<div class="card"><p class="sub" style="margin:0">${esc(t.err)}</p></div>`;return}
+ if(!D)return;
+ document.getElementById("nom").textContent=D.nom||"Jamrock Yard";
+ const plats=D.plats||[];
+ if(!plats.length){app.innerHTML=`<div class="card"><p class="sub" style="margin:0">${esc(t.empty)}</p></div>`;return}
+ app.innerHTML=plats.map(p=>{const a=Array.isArray(p.allergenes)?p.allergenes:[];
+  return`<div class="card" style="margin-bottom:10px"><h2>${esc(p.nom)}</h2>${a.length?`<div class="chips">${a.map(x=>`<span class="chip">${esc(L==="en"?(EN[x]||x):x)}</span>`).join("")}</div>`:`<div class="none">${esc(t.none)}</div>`}${p.origine?`<div class="sub">${esc(t.orig)} : ${esc(p.origine)}</div>`:""}</div>`}).join("")+
+  (D.maj?`<p class="legend">${esc(t.maj)} ${new Date(D.maj).toLocaleDateString(L==="fr"?"fr-FR":"en-GB")}</p>`:"");
+}
+document.querySelectorAll(".lang button").forEach(b=>b.onclick=()=>{L=b.dataset.l;render()});
+(async()=>{
+ try{const r=await fetch(SB+"/rest/v1/rpc/allergenes_publics",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:"{}"});
+  if(!r.ok)throw new Error(r.status);D=await r.json()}catch(e){E=e}
+ render();
+})();
+render();
+</script>
+</body>
+</html>
