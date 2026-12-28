@@ -316,6 +316,24 @@ ACTS.saveRecep=async function(b){const n=S.recep.length;await _saveRecep8(b);if(
 const _cmdSend8=ACTS.cmdSend;
 ACTS.cmdSend=async function(b){await _cmdSend8(b);const t=$("#toast");if(t&&/^Commande envoyée/.test(t.textContent))toast(t.textContent+" · à contrôler dans Livraison à l'arrivée")};
 
+// ---------- heure limite de commande dépassée ----------
+function lateInfo8(f){
+ const h=String(f&&f.rappel_heure||"");if(!/^\d{2}:\d{2}$/.test(h))return null;
+ const liv=D("o.liv",nextDelivery())||nextDelivery();
+ const dl=kdate(addDays(liv,-1)),[hh,mm]=h.split(":").map(Number);dl.setHours(hh,mm,0,0);
+ return Date.now()>dl.getTime()?{h,liv}:null;
+}
+const _cmdSendLate8=ACTS.cmdSend;
+ACTS.cmdSend=async function(b){
+ const f=S.fourn.find(x=>x.id===S.cmdSup),late=S.lateOk8?null:lateInfo8(f);
+ if(late){openSheet(`<h3>Attention : heure limite dépassée</h3>
+  <div class="banner bad">${esc(f.nom)} prend les commandes jusqu'à ${esc(hTxt(late.h))} la veille de la livraison. Pour une livraison ${esc(frDate(late.liv,true))}, l'heure limite est passée : le fournisseur risque de ne pas prendre la commande en compte.</div>
+  <p class="mt0">Tu peux changer la date de livraison, ou confirmer l'envoi quand même.</p>
+  <div class="btns"><button class="btn danger" data-act="cmdSendLate8">Confirmer la commande quand même</button><button class="btn" data-act="cmdReview">Modifier</button></div>`);return}
+ return _cmdSendLate8(b);
+};
+ACTS.cmdSendLate8=async function(b){S.lateOk8=true;try{await ACTS.cmdSend(b)}finally{S.lateOk8=false}};
+
 // ---------- réglages : produits habituels ----------
 favSection7=function(c){
  return`<section class="card"><h3>Produits habituels (Prépa / DLC)</h3><p class="sub mt0">Ils apparaissent en gros boutons dans « Prépa / DLC », déjà remplis : l'équipe n'a plus qu'à écrire l'étiquette et, si tu l'exiges, prendre la photo. DLC vide = durée du type réglée plus bas.</p>
