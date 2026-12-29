@@ -1,6 +1,6 @@
 "use strict";
 // Jamrock Yard HACCP : planning de l'équipe (semaine type + changements semaine par semaine),
-// bouton de langue dans la barre du haut, pointage réservé à la tablette de la cuisine (option)
+// bouton de langue dans la barre du haut, pointage réservé à la tablette de la salle (option)
 
 IC.cal='<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>';
 (function(){const st=document.createElement("style");st.textContent=`
@@ -21,8 +21,8 @@ Object.assign(EN9,{
  "Planning":"Schedule","Repos":"Day off","Fermé":"Closed","modifié":"changed","(toi)":"(you)","Personne de prévu":"Nobody scheduled",
  "Ton prochain service":"Your next shift","En service":"On shift","Planning de la semaine":"This week's schedule","Heures prévues":"Planned hours",
  "Rien de prévu pour toi pour l'instant":"Nothing scheduled for you yet","Le planning est fait par le gérant. Une question : demande-lui.":"The manager makes the schedule. Any question: ask them.",
- "Le pointage se fait sur la tablette de la cuisine":"Clock in on the kitchen tablet","sur la tablette de la cuisine":"on the kitchen tablet","Clock in · sur la tablette de la cuisine":"Clock in · on the kitchen tablet",
- "Pointe ton arrivée et ton départ sur la tablette, en cuisine.":"Clock in and out on the tablet, in the kitchen.","Semaine d'avant":"Previous week","Semaine d'après →":"Next week →","← Semaine d'avant":"← Previous week","Cette semaine":"This week","aujourd'hui":"today","Langue":"Language"
+ "Le pointage se fait sur la tablette de la salle":"Clock in on the dining room tablet",
+ "Pointe ton arrivée et ton départ sur la tablette de la salle.":"Clock in and out on the dining room tablet.","Semaine d'avant":"Previous week","Semaine d'après →":"Next week →","← Semaine d'avant":"← Previous week","Cette semaine":"This week","aujourd'hui":"today","Langue":"Language"
 });
 EN9R.push(
  [/^aujourd'hui · /,"today · "],[/^demain · /,"tomorrow · "],[/^jusqu'à (.+)$/,"until $1"],
@@ -66,7 +66,7 @@ const ptTab10=()=>!!cfg().pt_tablette&&!TAB.on();
 const _home11=home8;
 home8=function(){
  let h=_home11();
- if(ptTab10())h=h.replace("Clock in · avec ton code employé","Clock in · sur la tablette de la cuisine");
+ if(ptTab10())h=h.replace(/<button class="pt8[^"]*" data-act="pt8">[\s\S]*?<\/button>/,"");
  if(!S.me||TAB.on())return h;
  const ns=nextShift10(S.me.id);
  if(!ns&&S.isAdmin)return h;
@@ -155,20 +155,27 @@ VIEWS.heures=()=>{
   .replace(`<a class="btn" href="#reglages">Horaires prévus</a>`,`<a class="btn" href="#planning">Planning</a>`);
 };
 
-// ---------- 3. pointage seulement sur la tablette de la cuisine (option) ----------
+// ---------- 3. pointage seulement sur la tablette de la salle (option) : ailleurs, pas de bouton ----------
 DEF.pt_tablette=false;
 const _pt11=ACTS.pt8;
 ACTS.pt8=function(b){
- if(ptTab10()){openSheet(`<h3>Le pointage se fait sur la tablette de la cuisine</h3><p class="mt0">Pointe ton arrivée et ton départ sur la tablette, en cuisine.</p><button class="btn primary block" data-act="closeSheet">OK</button>`);return}
+ if(ptTab10()){openSheet(`<h3>Le pointage se fait sur la tablette de la salle</h3><p class="mt0">Pointe ton arrivée et ton départ sur la tablette de la salle.</p><button class="btn primary block" data-act="closeSheet">OK</button>`);return}
  return _pt11(b);
+};
+// tablette partagée : bouton Arrivée / Départ dès l'écran « Qui fait la saisie ? » (sans se connecter)
+const _auth11=VIEWS.auth;
+VIEWS.auth=()=>{
+ const h=_auth11();if(!TAB.on()||!h.includes('data-act="lockPick"'))return h;
+ const btn=`<button class="pt8" data-act="pt8" style="margin:0 0 22px">${ico("clock",36)}<span><b>ARRIVÉE / DÉPART</b><small>Clock in / out · avec ton code employé</small></span></button>`;
+ return h.replace('<div class="auth" style="max-width:720px">','<div class="auth" style="max-width:720px">'+btn);
 };
 // réglages : semaine type renommée, option de pointage
 const _regl11=VIEWS.reglages;
 VIEWS.reglages=()=>{
  let h=_regl11();if(!S.isAdmin||!S.cfgDraft)return h;const c=S.cfgDraft;
  h=h.replace("<h3>Horaires prévus de l'équipe</h3><p class=\"sub mt0\">Pour comparer avec les heures pointées.","<h3>Semaine type de l'équipe</h3><p class=\"sub mt0\">Les horaires habituels : ils se recopient chaque semaine dans le Planning, où tu peux changer une semaine précise. Ils servent aussi à comparer avec les heures pointées.");
- const sec=`<section class="card"><h3>Pointage</h3><label class="cbx"><input type="checkbox" id="c-pttab" data-cfg="pt_tablette" ${c.pt_tablette?"checked":""}>Pointer seulement sur la tablette de la cuisine</label>
-  <p class="sub mt0">Les téléphones perso ne peuvent plus pointer : l'arrivée et le départ se font sur place. À cocher une fois la tablette installée (sur la tablette : Plus → Mode tablette partagée). Chaque pointage garde l'appareil utilisé.</p></section>`;
+ const sec=`<section class="card"><h3>Pointage</h3><label class="cbx"><input type="checkbox" id="c-pttab" data-cfg="pt_tablette" ${c.pt_tablette?"checked":""}>Pointer seulement sur la tablette de la salle</label>
+  <p class="sub mt0">Le bouton Arrivée / Départ n'apparaît que sur la tablette de la salle. Sur les téléphones et les ordinateurs, il disparaît : il reste les autres modules et le planning. Pour déclarer la tablette : sur la tablette, Plus → Mode tablette partagée. Chaque pointage garde l'appareil utilisé.</p></section>`;
  return h.replace('<button class="btn primary block" data-act="saveCfg"',sec+'<button class="btn primary block" data-act="saveCfg"');
 };
 
